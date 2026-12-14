@@ -1,0 +1,31 @@
+便携版（免安装）说明
+====================
+
+这个 zip 里没有安装程序，需要手动做三步（均为一次性）：
+
+1. 把整个文件夹放到喜欢的位置（建议 D:\EA）。
+2. 以管理员身份打开 CMD，注册 32 位 shell 扩展：
+      C:\Windows\SysWOW64\regsvr32.exe "D:\EA\PSFSafe.dll"
+   这一步是整个兼容方案的前提；64 位资源管理器无法直接加载它。
+3. 以管理员身份写入右键菜单（三条）：
+
+   reg add "HKLM\SOFTWARE\Classes\*\shell\EAKeyEncrypt" /ve /d "EA-Key3.1 加密（永久）" /f
+   reg add "HKLM\SOFTWARE\Classes\*\shell\EAKeyEncrypt\command" /ve /d "\"D:\EA\EAKeyX64Host.exe\" --encrypt \"%1\"" /f
+
+   reg add "HKLM\SOFTWARE\Classes\*\shell\EAKeyTempEncrypt" /ve /d "EA-Key3.1 临时加密（定时自动解密）" /f
+   reg add "HKLM\SOFTWARE\Classes\*\shell\EAKeyTempEncrypt\command" /ve /d "\"D:\EA\EAKeyX64Host.exe\" --temp \"%1\"" /f
+
+   reg add "HKLM\SOFTWARE\Classes\SystemFileAssociations\.enc\shell\EAKeyDecrypt" /ve /d "EA-Key3.1 解密（永久）" /f
+   reg add "HKLM\SOFTWARE\Classes\SystemFileAssociations\.enc\shell\EAKeyDecrypt\command" /ve /d "\"D:\EA\EAKeyX64Host.exe\" --decrypt \"%1\"" /f
+
+（路径按你实际放置位置调整。）
+
+卸载/清理：
+   C:\Windows\SysWOW64\regsvr32.exe /u /s "D:\EA\PSFSafe.dll"
+   再删除上面三条注册表项即可。
+
+临时加密产生的任务文件在 %LOCALAPPDATA%\EAKeyX64\jobs，
+日志在 %LOCALAPPDATA%\EAKeyX64\logs。
+
+许可：本项目代码 GPL-3.0（见 LICENSE）；
+EA-Key3.1.exe / PSFSafe.dll / EALogo.jpg 版权归忆捷，不适用 GPL（见 THIRD-PARTY-NOTICES.md）。

@@ -1,6 +1,6 @@
 # EA-Key3.1 64 位兼容版
 
-给忆捷（EAGET）**EA-Key3.1** 补一个 64 位系统能用的右键菜单。
+给忆捷（EAGET）**EA-Key3.1** 补一个 64 位系统能用的右键菜单，并额外加上**定时自动解密**。
 
 ## 为什么需要它
 
@@ -12,19 +12,50 @@ EA-Key3.1 是忆捷出品的文件加密工具，加密后文件变成 `xxx_yyy.
 - 但右键菜单**永远不出现**（注册表只写进了 `Wow6432Node`）
 - 只剩「双击临时解密」，拿不到明文
 
-本项目的做法：写一个 **x86 宿主程序**，以 32 位进程启动，通过 Shell COM 枚举并调用 `PSFSafe.dll` 注册的原生菜单动词，再把这条命令挂进 64 位资源管理器能读到 `*\shell` 里。功能与原版一致，密码框还是 EA-Key 原来的那个。
+本项目的做法：写一个 **x86 宿主程序**，以 32 位进程启动，通过 Shell COM 枚举并调用 `PSFSafe.dll` 注册的原生菜单动词，再把这条命令挂进 64 位资源管理器能读到 `*\shell` 里。功能与原版一致，普通加密/解密的密码框还是 EA-Key 原来的那个。
 
 ## 效果
 
 | 操作 | 菜单项 |
 |---|---|
 | 任意文件 / 文件夹右键 | **EA-Key3.1 加密（永久）** |
+| 任意文件 / 文件夹右键 | **EA-Key3.1 临时加密（定时自动解密）** |
 | `.ENC` 文件右键 | **EA-Key3.1 解密（永久）** |
 | 双击 `.ENC` | 临时解密（原版行为，关闭后自动回加密） |
 
+## 临时加密：设定时间，到点自动解密
+
+右键 →「EA-Key3.1 临时加密」→ 填时长（**秒 / 分钟 / 小时**三种单位）→ 密码默认自动生成一串 16 位强密码，也可以自己改。
+
+点「开始加密」后：
+
+1. 文件立刻被 EA-Key 加密成 `xxx_yyy.ENC`（密码由程序自动填入，不用手打）；
+2. 弹窗告诉你**加密结果文件名**和**准确的自动解密时间**；
+3. 起一个静默守护进程干等，到点自动调用 EA-Key 解密、把明文还原、清掉任务；
+4. 同时写一个**计划任务兜底**（精度到分钟）：万一中途重启、守护进程没了，任务会在到点后补上解密。
+
+到点自动解密的密码用 Windows **DPAPI（当前用户凭据）**加密后存在 `%LOCALAPPDATA%\EAKeyX64\jobs\*.job`，只有本机本账户能解开；解密成功后任务文件立即删除。
+
+> 需要说清楚的一点：能自动解密，就意味着密码必须在**你当前 Windows 账户下**可自动取回。所以它挡得住"文件被随手拷走/发出去"，挡不住"别人登录你的 Windows 账户"。真要连自己都打不开，请用普通的「加密（永久）」并自己记密码。
+
+### 命令行等价写法
+
+```bat
+:: 30 分钟，密码自动生成
+EAKeyX64Host.exe --temp-silent "D:\资料\合同.docx" 30 分钟
+
+:: 90 秒，指定密码（脚本批量用）
+EAKeyX64Host.exe --temp-silent "D:\资料\合同.docx" 90 秒 MyPass123!
+
+:: 2 小时，单位可写 s / m / h
+EAKeyX64Host.exe --temp-silent "D:\资料\合同.docx" 2 h
+```
+
+运行日志在 `%LOCALAPPDATA%\EAKeyX64\logs\`（按天一个文件），出错时先看它。
+
 ## 下载与安装
 
-直接下载：**[EAKeyX64Compat_Setup_v1.1.0.exe](https://github.com/zgs7157/EAKey-X64-Compat/releases/download/v1.1.0/EAKeyX64Compat_Setup_v1.1.0.exe)**（约 2.2 MB，[Releases](https://github.com/zgs7157/EAKey-X64-Compat/releases) 页还有便携版 zip）
+直接下载：**[EAKeyX64Compat_Setup_v1.2.0.exe](https://github.com/zgs7157/EAKey-X64-Compat/releases/download/v1.2.0/EAKeyX64Compat_Setup_v1.2.0.exe)**（[Releases](https://github.com/zgs7157/EAKey-X64-Compat/releases) 页还有便携版 zip 与 `SHA256SUMS.txt`）
 
 **安装包内同时包含两份内容**：
 
@@ -35,9 +66,19 @@ EA-Key3.1 是忆捷出品的文件加密工具，加密后文件变成 `xxx_yyy.
 
 - 释放文件到 `D:\EA`（无 D 盘时落到 `Program Files\EAKeyX64`）
 - 用 `SysWOW64\regsvr32.exe` 注册 `PSFSafe.dll`
-- 写入 `*\shell\EAKeyEncrypt` 与 `SystemFileAssociations\.enc\shell\EAKeyDecrypt` 两条菜单
+- 写入加密 / 临时加密 / 解密三条右键菜单
 - 不创建任何桌面 / 开始菜单快捷方式
-- 自带卸载程序，会注销 DLL 并清除菜单
+- 自带卸载程序，会注销 DLL 并清除菜单（未到期的定时任务文件会保留，不会误删你的加密数据）
+
+## 校验下载是否被篡改
+
+每个 Release 都附 `SHA256SUMS.txt`，下载后核对：
+
+```powershell
+Get-FileHash .\EAKeyX64Compat_Setup_v1.2.0.exe -Algorithm SHA256
+```
+
+哈希不一致就不要运行。更多见 [SECURITY.md](SECURITY.md)。
 
 ## 从源码构建
 
@@ -46,29 +87,22 @@ EA-Key3.1 是忆捷出品的文件加密工具，加密后文件变成 `xxx_yyy.
 C:\Windows\Microsoft.NET\Framework\v4.0.30319\csc.exe /target:winexe /platform:x86 ^
   /win32icon:src\app.ico /out:out\EAKeyX64Host.exe ^
   /reference:System.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll ^
-  /reference:Microsoft.CSharp.dll src\EAKeyX64Host.cs
+  /reference:System.Security.dll /reference:Microsoft.CSharp.dll src\EAKeyX64Host.cs
 
 :: 2) 编译安装包（需要 Inno Setup 6）
 "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup.iss
 ```
 
-## 命令行用法
-
-```
-EAKeyX64Host.exe --encrypt "D:\资料\报告.docx"
-EAKeyX64Host.exe --decrypt "D:\资料\报告_docx.ENC"
-```
-
-不带参数运行会弹出帮助说明。
-
 ## 注意事项
 
-- **密码丢失无法恢复**（AES-256，无后门、无恢复机制），加密前务必记牢。
+- **密码丢失无法恢复**（AES-256，无后门、无恢复机制）。临时加密请记住弹窗里显示的密码，或至少别中途把你自己的 Windows 账户注销掉。
 - 加密大文件耗时较长，属正常现象。
-- 一次处理一个文件（右键菜单传 `%1`）；批量请分批操作。
+- 一次处理一个文件（右键菜单传 `%1`）；批量请分批操作或用 `--temp-silent` 写脚本。
 
-## 许可
+## 许可与第三方
 
-本项目的代码（`EAKeyX64Host.cs`、`setup.iss`、文档）采用 **MIT** 许可，见 [LICENSE](LICENSE)。
+本项目自身代码（`src/EAKeyX64Host.cs`、`setup.iss`、文档）采用 **GNU GPL v3**，见 [LICENSE](LICENSE)。
 
-`EA-Key3.1.exe`、`PSFSafe.dll`、`EALogo.jpg` 版权归**忆捷（EAGET）**所有，此处仅原样附带以便用户取回自己已有的 `.ENC` 数据，本项目不对其主张任何权利，与忆捷官方无关。
+`EA-Key3.1.exe`、`PSFSafe.dll`、`EALogo.jpg` 版权归**忆捷（EAGET）**所有，**不适用 GPL**，此处按 GPL-3.0 第 5 条的"聚合体"方式原样随包附带，只为让已有 `.ENC` 的用户能把数据取回来。详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+
+本项目与忆捷官方无关，属第三方兼容层。

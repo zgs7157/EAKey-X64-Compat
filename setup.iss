@@ -1,7 +1,7 @@
-; EA-Key3.1 64 位兼容版 —— Inno Setup 脚本
+﻿; EA-Key3.1 64 位兼容版 —— Inno Setup 脚本
 ; 打包内容：忆捷 EA-Key3.1 原版程序 + 本项目的 x86 右键宿主
 #define MyAppName "EA-Key3.1 64 位兼容版"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "zgs7157"
 #define MyAppURL "https://github.com/zgs7157/EAKey-X64-Compat"
 #define MyHostExe "EAKeyX64Host.exe"
@@ -31,9 +31,9 @@ WizardStyle=modern
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-LicenseFile=D:\APP\EAKeyX64\src\LICENSE.txt
+LicenseFile=D:\APP\EAKeyX64\src\LICENSE
 InfoBeforeFile=D:\APP\EAKeyX64\src\使用说明.txt
-VersionInfoVersion=1.1.0.0
+VersionInfoVersion=1.2.0.0
 VersionInfoDescription={#MyAppName} 安装程序
 VersionInfoProductName={#MyAppName}
 VersionInfoCompany={#MyAppPublisher}
@@ -49,13 +49,19 @@ Source: "D:\EA\EA-Key3.1.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\EA\PSFSafe.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\EA\EALogo.jpg"; DestDir: "{app}"; Flags: ignoreversion
 Source: "D:\APP\EAKeyX64\src\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
-Source: "D:\APP\EAKeyX64\src\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\APP\EAKeyX64\src\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\APP\EAKeyX64\src\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "D:\APP\EAKeyX64\src\SECURITY.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Registry]
 ; —— 加密：挂到所有文件/文件夹 ——
 Root: HKCR; Subkey: "*\shell\EAKeyEncrypt"; ValueType: string; ValueName: ""; ValueData: "EA-Key3.1 加密（永久）"; Flags: uninsdeletekey
 Root: HKCR; Subkey: "*\shell\EAKeyEncrypt"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#MyHostExe},0"
 Root: HKCR; Subkey: "*\shell\EAKeyEncrypt\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyHostExe}"" --encrypt ""%1"""
+; —— 临时加密：设定秒/分钟/小时后自动解密 ——
+Root: HKCR; Subkey: "*\shell\EAKeyTempEncrypt"; ValueType: string; ValueName: ""; ValueData: "EA-Key3.1 临时加密（定时自动解密）"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "*\shell\EAKeyTempEncrypt"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#MyHostExe},0"
+Root: HKCR; Subkey: "*\shell\EAKeyTempEncrypt\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyHostExe}"" --temp ""%1"""
 ; —— 解密：只挂到 .enc ——
 Root: HKCR; Subkey: "SystemFileAssociations\.enc\shell\EAKeyDecrypt"; ValueType: string; ValueName: ""; ValueData: "EA-Key3.1 解密（永久）"; Flags: uninsdeletekey
 Root: HKCR; Subkey: "SystemFileAssociations\.enc\shell\EAKeyDecrypt"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#MyHostExe},0"
