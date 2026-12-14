@@ -1,0 +1,33 @@
+﻿MIT License
+
+Copyright (c) 2026 zgs7157
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------
+第三方组件说明 / Third-party notice
+
+EA-Key3.1.exe、PSFSafe.dll、EALogo.jpg 由忆捷（EAGET）出品，
+版权归忆捷所有。本仓库不主张其任何权利，仅作原样分发以便兼容既有的
+.ENC 加密文件，便于用户取回自己的数据。
+
+本 MIT 许可仅覆盖本项目自行编写的代码：
+  - EAKeyX64Host.exe（C# 源码见 src/EAKeyX64Host.cs）
+  - 安装程序脚本 setup.iss
+  - 文档

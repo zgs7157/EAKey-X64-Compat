@@ -1,0 +1,4 @@
+# 构建中间产物
+out/
+*.user
+dist/*.tmp
