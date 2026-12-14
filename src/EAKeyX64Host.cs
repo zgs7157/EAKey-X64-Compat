@@ -69,6 +69,14 @@ namespace EAKeyX64Host
                 {
                     action = "temp";
                 }
+                else if (a.Equals("--temp-decrypt", StringComparison.OrdinalIgnoreCase) || a.Equals("/tempdecrypt", StringComparison.OrdinalIgnoreCase))
+                {
+                    action = "tempdecrypt";
+                }
+                else if (a.Equals("--temp-decrypt-silent", StringComparison.OrdinalIgnoreCase))
+                {
+                    action = "tempdecryptsilent";
+                }
                 else if (a.Equals("--temp-silent", StringComparison.OrdinalIgnoreCase))
                 {
                     action = "tempsilent";
@@ -115,6 +123,48 @@ namespace EAKeyX64Host
             if (action == "temp")
             {
                 return TempEncrypt(files[0]);
+            }
+
+            if (action == "tempdecrypt")
+            {
+                return TempDecrypt(files[0]);
+            }
+
+            if (action == "tempdecryptsilent")
+            {
+                if (files.Count < 4)
+                {
+                    ShowError("用法：EAKeyX64Host.exe --temp-decrypt-silent \"文件.ENC\" 时长 单位(秒|分钟|小时) 密码");
+                    return 2;
+                }
+
+                int amount;
+                if (!int.TryParse(files[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out amount) || amount <= 0)
+                {
+                    ShowError("时长必须是正整数。");
+                    return 2;
+                }
+
+                string u = files[2];
+                if (u == "秒" || u.Equals("s", StringComparison.OrdinalIgnoreCase) || u.Equals("sec", StringComparison.OrdinalIgnoreCase))
+                {
+                    u = "秒";
+                }
+                else if (u == "分钟" || u == "分" || u.Equals("m", StringComparison.OrdinalIgnoreCase) || u.Equals("min", StringComparison.OrdinalIgnoreCase))
+                {
+                    u = "分钟";
+                }
+                else if (u == "小时" || u == "时" || u.Equals("h", StringComparison.OrdinalIgnoreCase) || u.Equals("hour", StringComparison.OrdinalIgnoreCase))
+                {
+                    u = "小时";
+                }
+                else
+                {
+                    ShowError("单位只支持 秒 / 分钟 / 小时。");
+                    return 2;
+                }
+
+                return TempDecryptCore(files[0], amount, u, files[3], true);
             }
 
             if (action == "tempsilent")
@@ -176,12 +226,96 @@ namespace EAKeyX64Host
                         continue;
                     }
 
+                    string dir = Path.GetDirectoryName(path);
+                    if (string.IsNullOrEmpty(dir))
+                    {
+                        dir = Directory.GetCurrentDirectory();
+                    }
+
+                    // 先快照目录，事后核对这次操作到底有没有落地
+                    var beforeEnc = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (string f in Directory.GetFiles(dir, "*.ENC"))
+                    {
+                        beforeEnc.Add(f);
+                    }
+
+                    var beforeAll = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (string f in Directory.GetFiles(dir))
+                    {
+                        beforeAll.Add(f);
+                    }
+
                     if (!RunVerb(path, targetVerb, IntPtr.Zero, null, 0, null))
                     {
                         ShowError("未找到「" + targetVerb + "」菜单项。\r\n\r\n" +
                                   "请确认 PSFSafe.dll 已通过 32 位 regsvr32 正确注册，" +
                                   "或重新运行安装程序修复。");
                         failures++;
+                        continue;
+                    }
+
+                    if (action == "encrypt")
+                    {
+                        string newEnc = null;
+                        foreach (string f in Directory.GetFiles(dir, "*.ENC"))
+                        {
+                            if (!beforeEnc.Contains(f))
+                            {
+                                newEnc = f;
+                            }
+                        }
+
+                        if (newEnc == null)
+                        {
+                            ShowError(
+                                "这次加密没有生成 .ENC 文件，原文件仍是明文。\r\n\r\n" +
+                                "文件：" + Path.GetFileName(path) + "\r\n\r\n" +
+                                "常见原因：\r\n" +
+                                "· 密码框里两次密码不一致，或密码太短被 EA-Key 拒绝\r\n" +
+                                "· 文件正被其它程序占用（先关掉再试）\r\n" +
+                                "· 目录没有写权限，或文件是只读属性\r\n" +
+                                "· 路径太长 / 含特殊字符\r\n\r\n" +
+                                "如果只是想试试效果，请用「EA-Key3.1 临时加密」，它会在到点后自动解密。");
+                            failures++;
+                        }
+                        else
+                        {
+                            Log("manual-encrypt: " + path + " -> " + newEnc);
+                        }
+                    }
+                    else
+                    {
+                        string plain = GuessPlainName(path);
+                        bool restored = plain != null && File.Exists(plain) && !beforeAll.Contains(plain);
+                        if (!restored)
+                        {
+                            bool anyNew = false;
+                            foreach (string f in Directory.GetFiles(dir))
+                            {
+                                if (!beforeAll.Contains(f) && !f.EndsWith(".ENC", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    anyNew = true;
+                                    break;
+                                }
+                            }
+                            restored = anyNew;
+                        }
+
+                        if (!restored)
+                        {
+                            ShowError(
+                                "这次解密没有还原出明文文件。\r\n\r\n" +
+                                "文件：" + Path.GetFileName(path) + "\r\n\r\n" +
+                                "常见原因：\r\n" +
+                                "· 密码不正确\r\n" +
+                                "· 该文件不是 EA-Key 加密出来的 .ENC\r\n" +
+                                "· 目标明文已存在同名文件，EA-Key 拒绝覆盖");
+                            failures++;
+                        }
+                        else
+                        {
+                            Log("manual-decrypt: " + path);
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -296,7 +430,7 @@ namespace EAKeyX64Host
             }
 
             DateTime due = DateTime.Now.Add(span);
-            string job = CreateJob(encFile, path, password, due);
+            string job = CreateJob("decrypt", encFile, path, password, due);
 
             StartWatcher(job);
             CreateBackupTask(job, due);
@@ -321,6 +455,150 @@ namespace EAKeyX64Host
                 MessageBoxIcon.Information);
 
             return 0;
+        }
+
+        // ------------------------------------------------------------------
+        // 临时解密（到期自动重新加密并删除明文）
+        // ------------------------------------------------------------------
+
+        private static int TempDecrypt(string path)
+        {
+            path = (path ?? string.Empty).Trim('"').Trim();
+            if (!File.Exists(path))
+            {
+                ShowError("找不到文件：\r\n" + path);
+                return 2;
+            }
+
+            string password;
+            int amount;
+            string unit;
+            if (!AskDecryptDuration(path, out password, out amount, out unit))
+            {
+                return 0;
+            }
+
+            return TempDecryptCore(path, amount, unit, password, false);
+        }
+
+        private static int TempDecryptCore(string path, int amount, string unit, string password, bool quiet)
+        {
+            path = (path ?? string.Empty).Trim('"').Trim();
+            if (!File.Exists(path))
+            {
+                Fail(quiet, "找不到文件：" + path);
+                return 2;
+            }
+
+            TimeSpan span;
+            if (unit == "秒")
+            {
+                span = TimeSpan.FromSeconds(amount);
+            }
+            else if (unit == "分钟")
+            {
+                span = TimeSpan.FromMinutes(amount);
+            }
+            else
+            {
+                span = TimeSpan.FromHours(amount);
+            }
+
+            if (span.TotalSeconds < 5)
+            {
+                Fail(quiet, "时长至少 5 秒。");
+                return 2;
+            }
+
+            string dir = Path.GetDirectoryName(path);
+            if (string.IsNullOrEmpty(dir))
+            {
+                dir = Directory.GetCurrentDirectory();
+            }
+
+            var before = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string f in Directory.GetFiles(dir))
+            {
+                before.Add(f);
+            }
+
+            bool ok = RunVerb(path, DecryptVerb, IntPtr.Zero, password, EditDecPwd, new int[] { EditDecPwd });
+            if (!ok)
+            {
+                Fail(quiet, "解密失败或超时：EA-Key 的密码框没有成功填写，文件未解密。");
+                return 1;
+            }
+
+            // 定位还原出来的明文：优先按命名规则逆推（x_txt.ENC → x.txt），再看目录新增
+            string plain = GuessPlainName(path);
+            if (plain == null || !File.Exists(plain))
+            {
+                plain = null;
+                foreach (string f in Directory.GetFiles(dir))
+                {
+                    if (!before.Contains(f) &&
+                        !f.EndsWith(".ENC", StringComparison.OrdinalIgnoreCase) &&
+                        !f.EndsWith(".job", StringComparison.OrdinalIgnoreCase))
+                    {
+                        plain = f;
+                        break;
+                    }
+                }
+            }
+
+            if (plain == null)
+            {
+                Fail(quiet, "已调用解密，但没有定位到还原出来的明文文件。请检查目录：" + dir);
+                return 1;
+            }
+
+            DateTime due = DateTime.Now.Add(span);
+            string job = CreateJob("reencrypt", path, plain, password, due);
+            StartWatcher(job);
+            CreateBackupTask(job, due);
+
+            Log("temp-decrypt: " + path + " -> " + plain + "，到期重新加密 " + due.ToString("yyyy-MM-dd HH:mm:ss") + "（" + amount + unit + "）");
+
+            MessageBox.Show(
+                "已解密，明文已还原。\r\n\r\n" +
+                "明文文件：" + Path.GetFileName(plain) + "\r\n" +
+                "自动重新加密时间：" + due.ToString("yyyy-MM-dd HH:mm:ss") + "\r\n" +
+                "剩余：" + FormatSpan(span) + "\r\n\r\n" +
+                "到点后会重新加密成 .ENC 并删除磁盘上的明文（需保持登录状态；若中途重启，计划任务会补上）。\r\n" +
+                "提醒：这段时间明文是真实落盘的，别把电脑借给别人。",
+                AppTitle,
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+
+            return 0;
+        }
+
+        /// <summary>
+        /// 按 EA-Key 的命名规则反推明文名：x.txt → x_txt.ENC，所以 x_txt.ENC → x.txt。
+        /// </summary>
+        private static string GuessPlainName(string encPath)
+        {
+            string dir = Path.GetDirectoryName(encPath);
+            string name = Path.GetFileName(encPath);
+            if (string.IsNullOrEmpty(dir))
+            {
+                dir = Directory.GetCurrentDirectory();
+            }
+
+            if (!name.EndsWith(".ENC", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            string stem = name.Substring(0, name.Length - 4);
+            int cut = stem.LastIndexOf('_');
+            if (cut <= 0)
+            {
+                return null;
+            }
+
+            string candidate = Path.Combine(dir, stem.Substring(0, cut) + "." + stem.Substring(cut + 1));
+            return candidate;
         }
 
         private static string FormatSpan(TimeSpan s)
@@ -431,6 +709,94 @@ namespace EAKeyX64Host
             }
         }
 
+        private static bool AskDecryptDuration(string path, out string password, out int amount, out string unit)
+        {
+            password = null;
+            amount = 10;
+            unit = "分钟";
+
+            using (var form = new Form())
+            {
+                form.Text = "临时解密 — EA-Key3.1 64 位兼容版";
+                form.FormBorderStyle = FormBorderStyle.FixedDialog;
+                form.StartPosition = FormStartPosition.CenterScreen;
+                form.MaximizeBox = false;
+                form.MinimizeBox = false;
+                form.ClientSize = new Size(430, 258);
+                form.Font = new Font("Microsoft YaHei UI", 9f);
+
+                var lblFile = new Label();
+                lblFile.Text = "文件：" + Path.GetFileName(path);
+                lblFile.SetBounds(16, 14, 398, 20);
+                lblFile.AutoEllipsis = true;
+                form.Controls.Add(lblFile);
+
+                var lblTime = new Label();
+                lblTime.Text = "解密后保持明文的时长：";
+                lblTime.SetBounds(16, 52, 180, 20);
+                form.Controls.Add(lblTime);
+
+                var num = new NumericUpDown();
+                num.Minimum = 1;
+                num.Maximum = 100000;
+                num.Value = 10;
+                num.SetBounds(196, 49, 90, 24);
+                form.Controls.Add(num);
+
+                var cmb = new ComboBox();
+                cmb.DropDownStyle = ComboBoxStyle.DropDownList;
+                cmb.Items.AddRange(new object[] { "秒", "分钟", "小时" });
+                cmb.SelectedIndex = 1;
+                cmb.SetBounds(294, 49, 80, 24);
+                form.Controls.Add(cmb);
+
+                var lblPwd = new Label();
+                lblPwd.Text = "该文件的密码：";
+                lblPwd.SetBounds(16, 92, 100, 20);
+                form.Controls.Add(lblPwd);
+
+                var txtPwd = new TextBox();
+                txtPwd.SetBounds(118, 89, 300, 24);
+                form.Controls.Add(txtPwd);
+
+                var lblTip = new Label();
+                lblTip.Text = "密码仅以 Windows 当前用户凭据加密存盘，到期自动重新加密。\r\n明文这段时间真实落盘，到期后加密并删除明文。";
+                lblTip.SetBounds(16, 124, 398, 62);
+                lblTip.ForeColor = Color.DimGray;
+                form.Controls.Add(lblTip);
+
+                var btnOk = new Button();
+                btnOk.Text = "解密并计时";
+                btnOk.SetBounds(216, 204, 100, 30);
+                btnOk.DialogResult = DialogResult.OK;
+                form.Controls.Add(btnOk);
+                form.AcceptButton = btnOk;
+
+                var btnCancel = new Button();
+                btnCancel.Text = "取消";
+                btnCancel.SetBounds(326, 204, 88, 30);
+                btnCancel.DialogResult = DialogResult.Cancel;
+                form.Controls.Add(btnCancel);
+                form.CancelButton = btnCancel;
+
+                if (form.ShowDialog() != DialogResult.OK)
+                {
+                    return false;
+                }
+
+                if (txtPwd.Text.Length == 0)
+                {
+                    MessageBox.Show("请输入该 .ENC 文件的密码，否则无法自动重新加密。", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return false;
+                }
+
+                password = txtPwd.Text;
+                amount = (int)num.Value;
+                unit = Convert.ToString(cmb.SelectedItem);
+                return true;
+            }
+        }
+
         private static string RandomPassword(int len)
         {
             const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*";
@@ -464,7 +830,7 @@ namespace EAKeyX64Host
             }
         }
 
-        private static string CreateJob(string encFile, string originFile, string password, DateTime due)
+        private static string CreateJob(string type, string encFile, string originFile, string password, DateTime due)
         {
             string id = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + "_" +
                         Guid.NewGuid().ToString("N").Substring(0, 6);
@@ -472,6 +838,7 @@ namespace EAKeyX64Host
 
             var lines = new List<string>();
             lines.Add("id=" + id);
+            lines.Add("type=" + type);
             lines.Add("enc=" + encFile);
             lines.Add("origin=" + originFile);
             lines.Add("pwd=" + ProtectString(password));
@@ -643,7 +1010,14 @@ namespace EAKeyX64Host
                 }
 
                 string enc = job.ContainsKey("enc") ? job["enc"] : null;
+                string plain = job.ContainsKey("origin") ? job["origin"] : null;
                 string pwd = job.ContainsKey("pwd") ? UnprotectString(job["pwd"]) : null;
+                string type = job.ContainsKey("type") ? job["type"] : "decrypt";
+
+                if (type == "reencrypt")
+                {
+                    return ReEncryptJob(jobPath, plain, enc, pwd, fromWatcher);
+                }
 
                 if (enc == null || pwd == null || !File.Exists(enc))
                 {
@@ -668,6 +1042,53 @@ namespace EAKeyX64Host
                 Log("run-job-failed: " + ex.Message);
                 return 1;
             }
+        }
+
+        /// <summary>
+        /// 临时解密到期：把明文重新加密成 .ENC，然后删除磁盘上的明文。
+        /// </summary>
+        private static int ReEncryptJob(string jobPath, string plain, string encHint, string pwd, bool fromWatcher)
+        {
+            if (plain == null || pwd == null)
+            {
+                Log("reencrypt-bad-job: " + jobPath);
+                Cleanup(jobPath);
+                return 1;
+            }
+
+            if (!File.Exists(plain))
+            {
+                // 明文已被用户自己挪走/删掉，没什么可做的
+                Log("reencrypt-no-plain: " + plain);
+                Cleanup(jobPath);
+                return 0;
+            }
+
+            bool ok = RunVerb(plain, EncryptVerb, IntPtr.Zero, pwd, EditEncPwd, new int[] { EditEncPwd, EditEncPwd2 });
+            Log("auto-reencrypt " + (ok ? "OK" : "FAILED") + ": " + plain + (fromWatcher ? " (watcher)" : " (task)"));
+
+            if (!ok)
+            {
+                return 1;
+            }
+
+            // EA-Key 加密后会移除原文件；若仍存在则主动删除，避免明文留在磁盘
+            try
+            {
+                if (File.Exists(plain))
+                {
+                    File.Delete(plain);
+                    Log("reencrypt-removed-plain: " + plain);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("reencrypt-delete-failed: " + ex.Message);
+                return 1;
+            }
+
+            Cleanup(jobPath);
+            return 0;
         }
 
         private static void Cleanup(string jobPath)

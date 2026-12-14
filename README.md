@@ -18,9 +18,10 @@ EA-Key3.1 是忆捷出品的文件加密工具，加密后文件变成 `xxx_yyy.
 
 | 操作 | 菜单项 |
 |---|---|
-| 任意文件 / 文件夹右键 | **EA-Key3.1 加密（永久）** |
-| 任意文件 / 文件夹右键 | **EA-Key3.1 临时加密（定时自动解密）** |
+| 任意文件 / 文件夹右键 | **EA-Key3.1 加密（永久，只留 .ENC）** |
+| 任意文件 / 文件夹右键 | **EA-Key3.1 临时加密（到点自动解密）** |
 | `.ENC` 文件右键 | **EA-Key3.1 解密（永久）** |
+| `.ENC` 文件右键 | **EA-Key3.1 临时解密（到点自动回加密）** |
 | 双击 `.ENC` | 临时解密（原版行为，关闭后自动回加密） |
 
 ## 临时加密：设定时间，到点自动解密
@@ -38,6 +39,27 @@ EA-Key3.1 是忆捷出品的文件加密工具，加密后文件变成 `xxx_yyy.
 
 > 需要说清楚的一点：能自动解密，就意味着密码必须在**你当前 Windows 账户下**可自动取回。所以它挡得住"文件被随手拷走/发出去"，挡不住"别人登录你的 Windows 账户"。真要连自己都打不开，请用普通的「加密（永久）」并自己记密码。
 
+## 临时解密：给你看 N 分钟，到点自动回加密
+
+反过来的一套：右键 `.ENC` →「EA-Key3.1 临时解密（到点自动回加密）」→ 填时长和**这个文件原来的密码** → 明文被还原出来，可以正常打开、编辑、另存；到点后程序自动重新加密成 `.ENC`，并把磁盘上的明文删掉。
+
+适合"我要用一下，但不想让明文长期留在硬盘上"的场景（临时解密期间明文是真实落盘的，这点别自欺欺人）。
+
+命令行：
+
+```bat
+EAKeyX64Host.exe --temp-decrypt-silent "D:\资料\合同_docx.ENC" 10 分钟 MyPass123!
+```
+
+## 两个「加密」别点错
+
+| 菜单 | 结果 |
+|---|---|
+| **加密（永久，只留 .ENC）** | 原文件被加密，磁盘上只剩 `.ENC`，以后打开必须输密码 |
+| **临时加密（到点自动解密）** | 到点自动还原成明文——**试验效果请用这个，别用永久加密** |
+
+如果永久加密后你发现文件还是明文、还能直接打开，程序现在会直接弹窗告诉你"这次加密没有生成 .ENC"并列出常见原因（密码两次不一致、文件被占用、目录没写权限等），不会默默什么都不做。
+
 ### 命令行等价写法
 
 ```bat
@@ -49,13 +71,16 @@ EAKeyX64Host.exe --temp-silent "D:\资料\合同.docx" 90 秒 MyPass123!
 
 :: 2 小时，单位可写 s / m / h
 EAKeyX64Host.exe --temp-silent "D:\资料\合同.docx" 2 h
+
+:: 临时解密：还原明文 10 分钟，到点自动回加密并删明文
+EAKeyX64Host.exe --temp-decrypt-silent "D:\资料\合同_docx.ENC" 10 分钟 MyPass123!
 ```
 
 运行日志在 `%LOCALAPPDATA%\EAKeyX64\logs\`（按天一个文件），出错时先看它。
 
 ## 下载与安装
 
-直接下载：**[EAKeyX64Compat_Setup_v1.2.0.exe](https://github.com/zgs7157/EAKey-X64-Compat/releases/download/v1.2.0/EAKeyX64Compat_Setup_v1.2.0.exe)**（[Releases](https://github.com/zgs7157/EAKey-X64-Compat/releases) 页还有便携版 zip 与 `SHA256SUMS.txt`）
+直接下载：**[EAKeyX64Compat_Setup_v1.3.0.exe](https://github.com/zgs7157/EAKey-X64-Compat/releases/download/v1.3.0/EAKeyX64Compat_Setup_v1.3.0.exe)**（[Releases](https://github.com/zgs7157/EAKey-X64-Compat/releases) 页还有便携版 zip 与 `SHA256SUMS.txt`）
 
 **安装包内同时包含两份内容**：
 
@@ -75,7 +100,7 @@ EAKeyX64Host.exe --temp-silent "D:\资料\合同.docx" 2 h
 每个 Release 都附 `SHA256SUMS.txt`，下载后核对：
 
 ```powershell
-Get-FileHash .\EAKeyX64Compat_Setup_v1.2.0.exe -Algorithm SHA256
+Get-FileHash .\EAKeyX64Compat_Setup_v1.3.0.exe -Algorithm SHA256
 ```
 
 哈希不一致就不要运行。更多见 [SECURITY.md](SECURITY.md)。
