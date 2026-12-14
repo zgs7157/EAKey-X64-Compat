@@ -24,7 +24,7 @@ EA-Key3.1 是忆捷出品的文件加密工具，加密后文件变成 `xxx_yyy.
 
 ## 下载与安装
 
-直接下载：**[EAKeyX64Compat_Setup_v1.1.0.exe](dist/EAKeyX64Compat_Setup_v1.1.0.exe)**（约 2.2 MB）——本仓库 Releases 若已有附件，也可从 Releases 页下载。
+直接下载：**[EAKeyX64Compat_Setup_v1.1.0.exe](https://github.com/zgs7157/EAKey-X64-Compat/releases/download/v1.1.0/EAKeyX64Compat_Setup_v1.1.0.exe)**（约 2.2 MB，[Releases](https://github.com/zgs7157/EAKey-X64-Compat/releases) 页还有便携版 zip）
 
 **安装包内同时包含两份内容**：
 
